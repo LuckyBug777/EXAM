@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kambala Solutions - Aptitude Exam Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        .no-select { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; }
+        .exam-active * { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+
+        const ADMIN_PASSWORD = 'kavyahr@7105';
+        const DEFAULT_EXAM_DURATION = 30 * 60;
+
+        const SAMPLE_QUESTIONS = [
+            { id: 1, type: 'mcq', question: 'If 5 + 3 = 28, 9 + 1 = 810, then 2 + 6 = ?', options: ['128', '812', '268', '862'], correctAnswer: 2 },
+            { id: 2, type: 'mcq', question: 'A train travels 60 km in 1 hour. How far will it travel in 2.5 hours?', options: ['120 km', '150 km', '180 km', '200 km'], correctAnswer: 1 },
+            { id: 3, type: 'mcq', question: 'Find the odd one out: Apple, Mango, Potato, Orange', options: ['Apple', 'Mango', 'Potato', 'Orange'], correctAnswer: 2 },
+            { id: 4, type: 'mcq', question: 'If FRIEND is coded as GSJFOE, how is CANDLE coded?', options: ['DBOEMF', 'DBOEKF', 'DCOEMF', 'DBOELF'], correctAnswer: 0 },
+            { id: 5, type: 'mcq', question: 'What is 15% of 200?', options: ['25', '30', '35', '40'], correctAnswer: 1 },
+            { id: 6, type: 'mcq', question: 'Complete the series: 2, 6, 12, 20, 30, ?', options: ['40', '42', '44', '46'], correctAnswer: 1 },
+            { id: 7, type: 'mcq', question: 'A is the father of B. But B is not the son of A. How is B related to A?', options: ['Nephew', 'Daughter', 'Niece', 'Cousin'], correctAnswer: 1 },
+            { id: 8, type: 'short', question: 'What is the next prime number after 17?', correctAnswer: '19' },
+            { id: 9, type: 'mcq', question: 'If a rectangle has length 8 cm and width 5 cm, what is its perimeter?', options: ['13 cm', '26 cm', '40 cm', '52 cm'], correctAnswer: 1 },
+            { id: 10, type: 'short', question: 'Rearrange the letters "CENIDAM" to form a common English word related to healthcare.', correctAnswer: 'MEDICINE' },
+            { id: 11, type: 'mcq', question: 'What comes next in the sequence: 1, 1, 2, 3, 5, 8, ?', options: ['11', '12', '13', '14'], correctAnswer: 2 },
+            { id: 12, type: 'mcq', question: 'If all roses are flowers and some flowers fade quickly, which statement is true?', options: ['All roses fade quickly', 'Some roses may fade quickly', 'No roses fade quickly', 'Roses never fade'], correctAnswer: 1 },
+            { id: 13, type: 'mcq', question: 'A clock shows 3:15. What is the angle between the hour and minute hands?', options: ['0 degrees', '7.5 degrees', '15 degrees', '22.5 degrees'], correctAnswer: 1 },
+            { id: 14, type: 'mcq', question: 'If you buy an item for $80 and sell it for $100, what is your profit percentage?', options: ['20%', '25%', '30%', '80%'], correctAnswer: 1 },
+            { id: 15, type: 'short', question: 'How many sides does a hexagon have?', correctAnswer: '6' },
+            { id: 16, type: 'mcq', question: 'Which number should replace the question mark: 3, 9, 27, 81, ?', options: ['162', '189', '243', '324'], correctAnswer: 2 },
+            { id: 17, type: 'mcq', question: 'Tom is twice as old as Jerry. If Jerry is 15 years old, how old is Tom?', options: ['25', '30', '35', '45'], correctAnswer: 1 },
+            { id: 18, type: 'mcq', question: 'Which word does NOT belong: Run, Walk, Sit, Jog', options: ['Run', 'Walk', 'Sit', 'Jog'], correctAnswer: 2 },
+            { id: 19, type: 'short', question: 'What is the square root of 144?', correctAnswer: '12' },
+            { id: 20, type: 'mcq', question: 'If 6 workers can complete a job in 12 days, how many days will 9 workers take?', options: ['6 days', '8 days', '10 days', '18 days'], correctAnswer: 1 }
+        ];
+
+        function generateExamCode() {
+            return 'EXAM-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+        }
+
+        function shuffleArray(array) {
+            const shuffled = [...array];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        function App() {
+            const [view, setView] = useState('home');
+            const [adminAuthenticated, setAdminAuthenticated] = useState(false);
+            const [questions, setQuestions] = useState(() => {
+                const saved = localStorage.getItem('examQuestions');
+                return saved ? JSON.parse(saved) : SAMPLE_QUESTIONS;
+            });
+            const [examDuration, setExamDuration] = useState(() => {
+                const saved = localStorage.getItem('examDuration');
+                return saved ? parseInt(saved) : DEFAULT_EXAM_DURATION;
+            });
+            const [examCode, setExamCode] = useState(() => {
+                const saved = localStorage.getItem('examCode');
+                return saved || generateExamCode();
+            });
+            const [examSchedule, setExamSchedule] = useState(() => {
+                const saved = localStorage.getItem('examSchedule');
+                return saved ? JSON.parse(saved) : { enabled: false, startTime: '', endTime: '' };
+            });
+            const [results, setResults] = useState(() => {
+                const saved = localStorage.getItem('examResults');
+                return saved ? JSON.parse(saved) : [];
+            });
+            const [candidateInfo, setCandidateInfo] = useState({ name: '', email: '', mobile: '' });
+            const [enteredCode, setEnteredCode] = useState('');
+            const [examState, setExamState] = useState(null);
+            const [showRulesModal, setShowRulesModal] = useState(false);
+            const [violationModal, setViolationModal] = useState(null);
+            const [shuffledQuestions, setShuffledQuestions] = useState([]);
+
+            useEffect(() => { localStorage.setItem('examQuestions', JSON.stringify(questions)); }, [questions]);
+            useEffect(() => { localStorage.setItem('examDuration', examDuration.toString()); }, [examDuration]);
+            useEffect(() => { localStorage.setItem('examCode', examCode); }, [examCode]);
+            useEffect(() => { localStorage.setItem('examSchedule', JSON.stringify(examSchedule)); }, [examSchedule]);
+            useEffect(() => { localStorage.setItem('examResults', JSON.stringify(results)); }, [results]);
+
+            const isExamValid = () => {
+                if (!examSchedule.enabled) return true;
+                const now = new Date();
+                const start = new Date(examSchedule.startTime);
+                const end = new Date(examSchedule.endTime);
+                return now >= start && now <= end;
+            };
+
+            const handleStartExam = () => {
+                if (!candidateInfo.name.trim()) { alert('Please enter your name'); return; }
+                if (!candidateInfo.email.trim() || !candidateInfo.email.includes('@')) { alert('Please enter a valid email'); return; }
+                if (!candidateInfo.mobile.trim() || candidateInfo.mobile.length < 10) { alert('Please enter a valid mobile number'); return; }
+                if (enteredCode !== examCode) { alert('Invalid exam code'); return; }
+                if (!isExamValid()) {
+                    alert('This exam is not currently active. Please check the scheduled time with your administrator.');
+                    return;
+                }
+                setShowRulesModal(true);
+            };
+
+            const confirmStartExam = () => {
+                setShowRulesModal(false);
+                const shuffled = shuffleArray(questions);
+                setShuffledQuestions(shuffled);
+                setExamState({
+                    currentQuestion: 0,
+                    answers: new Array(shuffled.length).fill(null),
+                    violations: [],
+                    startTime: Date.now(),
+                    completed: false
+                });
+                setView('exam');
+            };
+
+            const handleExamComplete = (finalAnswers, finalViolations, questionsUsed) => {
+                let score = 0;
+                const answerDetails = questionsUsed.map((q, i) => {
+                    const userAnswer = finalAnswers[i];
+                    let isCorrect = false;
+                    let userAnswerText = '';
+                    let correctAnswerText = '';
+
+                    if (q.type === 'mcq') {
+                        isCorrect = userAnswer === q.correctAnswer;
+                        userAnswerText = userAnswer !== null ? q.options[userAnswer] : 'Not Answered';
+                        correctAnswerText = q.options[q.correctAnswer];
+                    } else {
+                        isCorrect = userAnswer && userAnswer.toLowerCase().trim() === q.correctAnswer.toLowerCase().trim();
+                        userAnswerText = userAnswer || 'Not Answered';
+                        correctAnswerText = q.correctAnswer;
+                    }
+                    if (isCorrect) score++;
+
+                    return {
+                        questionId: q.id,
+                        question: q.question,
+                        type: q.type,
+                        userAnswer: userAnswerText,
+                        correctAnswer: correctAnswerText,
+                        isCorrect
+                    };
+                });
+
+                const result = {
+                    id: Date.now(),
+                    name: candidateInfo.name,
+                    email: candidateInfo.email,
+                    mobile: candidateInfo.mobile,
+                    score,
+                    total: questionsUsed.length,
+                    percentage: Math.round((score / questionsUsed.length) * 100),
+                    violations: finalViolations || [],
+                    violationCount: (finalViolations || []).length,
+                    totalTime: Math.round((Date.now() - examState.startTime) / 1000),
+                    timestamp: new Date().toISOString(),
+                    passed: (score / questionsUsed.length) >= 0.4,
+                    answerDetails
+                };
+
+                setResults(prev => [...prev, result]);
+                setExamState(prev => ({ ...prev, completed: true, result }));
+            };
+
+            const showViolationWarning = (message) => {
+                setViolationModal(message);
+                setTimeout(() => setViolationModal(null), 3000);
+            };
+
+            if (view === 'exam' && examState && !examState.completed) {
+                return (
+                    <ExamView
+                        questions={shuffledQuestions}
+                        examState={examState}
+                        setExamState={setExamState}
+                        examDuration={examDuration}
+                        onComplete={(answers, violations) => handleExamComplete(answers, violations, shuffledQuestions)}
+                        showViolationWarning={showViolationWarning}
+                        violationModal={violationModal}
+                    />
+                );
+            }
+
+            if (view === 'exam' && examState && examState.completed) {
+                return (
+                    <ResultView
+                        onBack={() => {
+                            setView('home');
+                            setExamState(null);
+                            setCandidateInfo({ name: '', email: '', mobile: '' });
+                            setEnteredCode('');
+                        }}
+                    />
+                );
+            }
+
+            if (view === 'admin') {
+                if (!adminAuthenticated) {
+                    return (
+                        <AdminLogin
+                            onLogin={(password) => {
+                                if (password === ADMIN_PASSWORD) setAdminAuthenticated(true);
+                                else alert('Invalid password');
+                            }}
+                            onBack={() => setView('home')}
+                        />
+                    );
+                }
+                return (
+                    <AdminPanel
+                        questions={questions}
+                        setQuestions={setQuestions}
+                        results={results}
+                        setResults={setResults}
+                        examCode={examCode}
+                        setExamCode={setExamCode}
+                        examDuration={examDuration}
+                        setExamDuration={setExamDuration}
+                        examSchedule={examSchedule}
+                        setExamSchedule={setExamSchedule}
+                        onLogout={() => { setAdminAuthenticated(false); setView('home'); }}
+                    />
+                );
+            }
+
+            return (
+                <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-lg shadow-md border border-gray-200 p-8 w-full max-w-md">
+                        <img src="logo_gray.jpg" alt="Kambala Solutions" className="h-16 mx-auto mb-4" />
+                        <h1 className="text-2xl font-bold text-gray-800 text-center mb-6">Aptitude Exam</h1>
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Full Name *</label>
+                                <input type="text" value={candidateInfo.name} onChange={(e) => setCandidateInfo(prev => ({ ...prev, name: e.target.value }))} className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter your full name" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Email Address *</label>
+                                <input type="email" value={candidateInfo.email} onChange={(e) => setCandidateInfo(prev => ({ ...prev, email: e.target.value }))} className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter your email" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Mobile Number *</label>
+                                <input type="tel" value={candidateInfo.mobile} onChange={(e) => setCandidateInfo(prev => ({ ...prev, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) }))} className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter your mobile number" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Exam Code *</label>
+                                <input type="text" value={enteredCode} onChange={(e) => setEnteredCode(e.target.value.toUpperCase())} className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter exam code" />
+                            </div>
+                            <button onClick={handleStartExam} className="w-full bg-blue-600 text-white py-3 px-4 rounded-md hover:bg-blue-700 transition-colors font-medium">Start Exam</button>
+                            <div className="pt-4 border-t border-gray-200">
+                                <button onClick={() => setView('admin')} className="w-full bg-gray-800 text-white py-2 px-4 rounded-md hover:bg-gray-900 transition-colors font-medium">Admin Panel</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {showRulesModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+                            <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-lg">
+                                <h2 className="text-xl font-bold text-gray-800 mb-4">Exam Rules & Instructions</h2>
+                                <div className="space-y-2 text-sm text-gray-600 mb-6">
+                                    <p><span className="text-red-500 font-bold">1.</span> Total duration: <strong>{Math.floor(examDuration / 60)} minutes</strong> for <strong>{questions.length} questions</strong>.</p>
+                                    <p><span className="text-red-500 font-bold">2.</span> Exam runs in fullscreen mode. Exiting fullscreen is a violation.</p>
+                                    <p><span className="text-red-500 font-bold">3.</span> Switching tabs/windows is not allowed and will be logged.</p>
+                                    <p><span className="text-red-500 font-bold">4.</span> Right-click, copy, paste, and shortcuts are disabled.</p>
+                                    <p><span className="text-red-500 font-bold">5.</span> Opening developer tools is a violation.</p>
+                                    <p><span className="text-red-500 font-bold">6.</span> Questions are shuffled randomly for security.</p>
+                                    <p><span className="text-red-500 font-bold">7.</span> Navigate using the question panel at top.</p>
+                                    <p><span className="text-red-500 font-bold">8.</span> <strong>3 violations will auto-submit your exam.</strong></p>
+                                </div>
+                                <div className="flex gap-3">
+                                    <button onClick={() => setShowRulesModal(false)} className="flex-1 bg-gray-200 text-gray-800 py-2 px-4 rounded-md hover:bg-gray-300">Cancel</button>
+                                    <button onClick={confirmStartExam} className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 font-medium">I Understand, Start Exam</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function ExamView({ questions, examState, setExamState, examDuration, onComplete, showViolationWarning, violationModal }) {
+            const [timeLeft, setTimeLeft] = useState(examDuration);
+            const [currentAnswer, setCurrentAnswer] = useState(examState.answers[examState.currentQuestion]);
+            const timerRef = useRef(null);
+            const violationCountRef = useRef(0);
+            const isSubmittingRef = useRef(false);
+            const hasAddedViolationRef = useRef({});
+
+            const currentQuestion = questions[examState.currentQuestion];
+
+            const addViolation = useCallback((type) => {
+                if (isSubmittingRef.current) return;
+                if (hasAddedViolationRef.current[type] && Date.now() - hasAddedViolationRef.current[type] < 2000) return;
+                hasAddedViolationRef.current[type] = Date.now();
+
+                const violation = { type, timestamp: new Date().toISOString(), question: examState.currentQuestion + 1 };
+
+                setExamState(prev => {
+                    const newViolations = [...prev.violations, violation];
+                    violationCountRef.current = newViolations.length;
+                    if (newViolations.length >= 3) {
+                        isSubmittingRef.current = true;
+                        setTimeout(() => {
+                            const finalAnswers = [...prev.answers];
+                            finalAnswers[prev.currentQuestion] = currentAnswer;
+                            onComplete(finalAnswers, newViolations);
+                        }, 100);
+                    }
+                    return { ...prev, violations: newViolations };
+                });
+
+                if (violationCountRef.current < 3) showViolationWarning(`Violation: ${type}. Warning ${violationCountRef.current + 1}/3`);
+                else showViolationWarning('3 violations. Auto-submitting...');
+            }, [examState.currentQuestion, currentAnswer, onComplete, setExamState, showViolationWarning]);
+
+            const submitExam = useCallback(() => {
+                if (isSubmittingRef.current) return;
+                isSubmittingRef.current = true;
+                const finalAnswers = [...examState.answers];
+                finalAnswers[examState.currentQuestion] = currentAnswer;
+                onComplete(finalAnswers, examState.violations);
+            }, [examState, currentAnswer, onComplete]);
+
+            const navigateToQuestion = useCallback((questionIndex) => {
+                if (isSubmittingRef.current) return;
+                const newAnswers = [...examState.answers];
+                newAnswers[examState.currentQuestion] = currentAnswer;
+                setExamState(prev => ({ ...prev, currentQuestion: questionIndex, answers: newAnswers }));
+                setCurrentAnswer(newAnswers[questionIndex]);
+            }, [examState, currentAnswer, setExamState]);
+
+            useEffect(() => {
+                const enterFullscreen = async () => { try { await document.documentElement.requestFullscreen(); } catch (e) {} };
+                enterFullscreen();
+                document.body.classList.add('exam-active');
+                return () => { document.body.classList.remove('exam-active'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+            }, []);
+
+            useEffect(() => {
+                const handleVisibilityChange = () => { if (document.hidden && !isSubmittingRef.current) addViolation('Tab Switch'); };
+                const handleBlur = () => { if (!isSubmittingRef.current && !document.hidden) addViolation('Window Blur'); };
+                const handleFullscreenChange = () => { if (!document.fullscreenElement && !isSubmittingRef.current) addViolation('Fullscreen Exit'); };
+                const handleContextMenu = (e) => { e.preventDefault(); };
+                const handleKeyDown = (e) => {
+                    if (e.ctrlKey && ['c', 'v', 'u', 'a', 's', 'p'].includes(e.key.toLowerCase())) { e.preventDefault(); }
+                    if (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(e.key.toLowerCase())) { e.preventDefault(); }
+                    if (e.key === 'F12') { e.preventDefault(); }
+                };
+                const handleCopy = (e) => { e.preventDefault(); };
+                const handlePaste = (e) => { e.preventDefault(); };
+                const handleCut = (e) => { e.preventDefault(); };
+
+                let devToolsOpen = false;
+                const checkDevTools = () => {
+                    const w = window.outerWidth - window.innerWidth > 160;
+                    const h = window.outerHeight - window.innerHeight > 160;
+                    if ((w || h) && !devToolsOpen && !isSubmittingRef.current) { devToolsOpen = true; addViolation('DevTools Detected'); }
+                    else if (!w && !h) devToolsOpen = false;
+                };
+
+                document.addEventListener('visibilitychange', handleVisibilityChange);
+                window.addEventListener('blur', handleBlur);
+                document.addEventListener('fullscreenchange', handleFullscreenChange);
+                document.addEventListener('contextmenu', handleContextMenu);
+                document.addEventListener('keydown', handleKeyDown);
+                document.addEventListener('copy', handleCopy);
+                document.addEventListener('paste', handlePaste);
+                document.addEventListener('cut', handleCut);
+                const devToolsInterval = setInterval(checkDevTools, 1000);
+
+                return () => {
+                    document.removeEventListener('visibilitychange', handleVisibilityChange);
+                    window.removeEventListener('blur', handleBlur);
+                    document.removeEventListener('fullscreenchange', handleFullscreenChange);
+                    document.removeEventListener('contextmenu', handleContextMenu);
+                    document.removeEventListener('keydown', handleKeyDown);
+                    document.removeEventListener('copy', handleCopy);
+                    document.removeEventListener('paste', handlePaste);
+                    document.removeEventListener('cut', handleCut);
+                    clearInterval(devToolsInterval);
+                };
+            }, [addViolation]);
+
+            useEffect(() => {
+                const elapsed = Math.floor((Date.now() - examState.startTime) / 1000);
+                setTimeLeft(Math.max(0, examDuration - elapsed));
+                timerRef.current = setInterval(() => {
+                    setTimeLeft(prev => {
+                        if (prev <= 1) { clearInterval(timerRef.current); setTimeout(() => submitExam(), 0); return 0; }
+                        return prev - 1;
+                    });
+                }, 1000);
+                return () => clearInterval(timerRef.current);
+            }, [examDuration, examState.startTime, submitExam]);
+
+            useEffect(() => { setCurrentAnswer(examState.answers[examState.currentQuestion]); }, [examState.currentQuestion, examState.answers]);
+
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+
+            const getAnswerStatus = (index) => {
+                if (index === examState.currentQuestion) return (currentAnswer !== null && currentAnswer !== undefined && currentAnswer !== '') ? 'answered' : 'unanswered';
+                const answer = examState.answers[index];
+                return (answer !== null && answer !== undefined && answer !== '') ? 'answered' : 'unanswered';
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-900 flex flex-col no-select">
+                    <div className="bg-gray-800 text-white p-4">
+                        <div className="max-w-6xl mx-auto flex justify-between items-center">
+                            <span className="font-medium">Question {examState.currentQuestion + 1} of {questions.length}</span>
+                            <div className="text-center">
+                                <div className="text-xs text-gray-400 mb-1">Time Remaining</div>
+                                <span className={`font-mono text-2xl font-bold ${timeLeft <= 300 ? 'text-red-500 animate-pulse' : 'text-green-400'}`}>
+                                    {minutes.toString().padStart(2, '0')}:{seconds.toString().padStart(2, '0')}
+                                </span>
+                            </div>
+                            <span className="text-sm text-gray-400">Violations: {examState.violations.length}/3</span>
+                        </div>
+                    </div>
+
+                    <div className="bg-gray-700 p-3">
+                        <div className="max-w-6xl mx-auto">
+                            <div className="flex flex-wrap gap-2 justify-center">
+                                {questions.map((_, index) => (
+                                    <button key={index} onClick={() => navigateToQuestion(index)}
+                                        className={`w-10 h-10 rounded-lg font-bold text-sm transition-all ${index === examState.currentQuestion ? 'ring-2 ring-white ring-offset-2 ring-offset-gray-700' : ''} ${getAnswerStatus(index) === 'answered' ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-red-500 hover:bg-red-600 text-white'}`}>
+                                        {index + 1}
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="flex justify-center gap-6 mt-3 text-xs text-gray-300">
+                                <span className="flex items-center gap-2"><span className="w-4 h-4 bg-green-500 rounded"></span> Answered</span>
+                                <span className="flex items-center gap-2"><span className="w-4 h-4 bg-red-500 rounded"></span> Not Answered</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 flex items-center justify-center p-4">
+                        <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-2xl">
+                            <div className="mb-6">
+                                <span className="inline-block px-3 py-1 bg-blue-100 text-blue-800 text-sm rounded-full mb-4">{currentQuestion.type === 'mcq' ? 'Multiple Choice' : 'Short Answer'}</span>
+                                <h2 className="text-xl font-medium text-gray-800">{currentQuestion.question}</h2>
+                            </div>
+
+                            {currentQuestion.type === 'mcq' ? (
+                                <div className="space-y-3 mb-8">
+                                    {currentQuestion.options.map((option, index) => (
+                                        <button key={index} onClick={() => setCurrentAnswer(index)}
+                                            className={`w-full text-left p-4 rounded-lg border-2 transition-all ${currentAnswer === index ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}>
+                                            <span className="font-medium mr-3">{String.fromCharCode(65 + index)}.</span>{option}
+                                        </button>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="mb-8">
+                                    <input type="text" value={currentAnswer || ''} onChange={(e) => setCurrentAnswer(e.target.value)}
+                                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-blue-500" placeholder="Type your answer here..." autoComplete="off" />
+                                </div>
+                            )}
+
+                            <div className="flex gap-3">
+                                <button onClick={() => examState.currentQuestion > 0 && navigateToQuestion(examState.currentQuestion - 1)} disabled={examState.currentQuestion === 0}
+                                    className="flex-1 bg-gray-200 text-gray-800 py-3 px-6 rounded-lg hover:bg-gray-300 font-medium text-lg disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
+                                {examState.currentQuestion < questions.length - 1 ? (
+                                    <button onClick={() => navigateToQuestion(examState.currentQuestion + 1)} className="flex-1 bg-blue-600 text-white py-3 px-6 rounded-lg hover:bg-blue-700 font-medium text-lg">Next</button>
+                                ) : (
+                                    <button onClick={submitExam} className="flex-1 bg-green-600 text-white py-3 px-6 rounded-lg hover:bg-green-700 font-medium text-lg">Submit Exam</button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {violationModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
+                            <div className="bg-red-600 text-white rounded-lg p-8 max-w-md mx-4 text-center animate-pulse">
+                                <div className="text-5xl mb-4">⚠️</div>
+                                <h3 className="text-2xl font-bold mb-2">Warning!</h3>
+                                <p className="text-lg">{violationModal}</p>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function ResultView({ onBack }) {
+            return (
+                <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-lg shadow-md border border-gray-200 p-8 w-full max-w-md text-center">
+                        <img src="logo_gray.jpg" alt="Kambala Solutions" className="h-14 mx-auto mb-4" />
+                        <div className="w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-4 bg-green-100">
+                            <span className="text-4xl">✓</span>
+                        </div>
+                        <h2 className="text-2xl font-bold text-gray-800 mb-4">Exam Submitted Successfully</h2>
+                        <p className="text-gray-600 mb-2">Thank you for completing the exam.</p>
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 my-6">
+                            <p className="text-blue-800 font-medium text-lg">Your result will be conveyed through email within 15 working days.</p>
+                        </div>
+                        <p className="text-gray-500 text-sm mb-6">Please check your registered email for further updates.</p>
+                        <button onClick={onBack} className="w-full bg-gray-800 text-white py-3 px-4 rounded-md hover:bg-gray-900 font-medium">Back to Home</button>
+                    </div>
+                </div>
+            );
+        }
+
+        function AdminLogin({ onLogin, onBack }) {
+            const [password, setPassword] = useState('');
+            return (
+                <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-lg shadow-md border border-gray-200 p-8 w-full max-w-md">
+                        <img src="logo_gray.jpg" alt="Kambala Solutions" className="h-14 mx-auto mb-4" />
+                        <h2 className="text-2xl font-bold text-gray-800 text-center mb-6">Admin Login</h2>
+                        <div className="space-y-4">
+                            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && onLogin(password)}
+                                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter admin password" />
+                            <button onClick={() => onLogin(password)} className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700">Login</button>
+                            <button onClick={onBack} className="w-full bg-gray-200 text-gray-800 py-2 px-4 rounded-md hover:bg-gray-300">Back</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function AdminPanel({ questions, setQuestions, results, setResults, examCode, setExamCode, examDuration, setExamDuration, examSchedule, setExamSchedule, onLogout }) {
+            const [activeTab, setActiveTab] = useState('questions');
+            const [showAddModal, setShowAddModal] = useState(false);
+            const [newQuestion, setNewQuestion] = useState({ type: 'mcq', question: '', options: ['', '', '', ''], correctAnswer: 0 });
+            const [durationMinutes, setDurationMinutes] = useState(Math.floor(examDuration / 60));
+            const [copied, setCopied] = useState(false);
+
+            const copyExamCode = () => {
+                navigator.clipboard.writeText(examCode);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+            };
+
+            const handleAddQuestion = () => {
+                if (!newQuestion.question.trim()) { alert('Please enter a question'); return; }
+                if (newQuestion.type === 'mcq' && newQuestion.options.some(o => !o.trim())) { alert('Please fill all options'); return; }
+                if (newQuestion.type === 'short' && !newQuestion.correctAnswer) { alert('Please enter the correct answer'); return; }
+                setQuestions(prev => [...prev, { ...newQuestion, id: Date.now(), correctAnswer: newQuestion.type === 'mcq' ? parseInt(newQuestion.correctAnswer) : newQuestion.correctAnswer }]);
+                setShowAddModal(false);
+                setNewQuestion({ type: 'mcq', question: '', options: ['', '', '', ''], correctAnswer: 0 });
+            };
+
+            const handleDeleteQuestion = (id) => { if (confirm('Delete this question?')) setQuestions(prev => prev.filter(q => q.id !== id)); };
+            const handleLoadSampleQuestions = () => { if (confirm('Replace all questions with samples?')) setQuestions(SAMPLE_QUESTIONS); };
+            const handleRegenerateCode = () => { if (confirm('Generate new exam code?')) setExamCode(generateExamCode()); };
+            const handleDurationChange = (mins) => { const m = Math.max(1, Math.min(180, parseInt(mins) || 30)); setDurationMinutes(m); setExamDuration(m * 60); };
+
+            const handleExportCSV = () => {
+                const headers = ['Name', 'Email', 'Mobile', 'Score', 'Total', 'Percentage', 'Time', 'Violations', 'Status', 'Date', 'Answers'];
+                const rows = results.map(r => [
+                    r.name, r.email || '', r.mobile || '', r.score, r.total, r.percentage + '%',
+                    `${Math.floor(r.totalTime / 60)}m ${r.totalTime % 60}s`, r.violationCount || 0, r.passed ? 'PASS' : 'FAIL',
+                    new Date(r.timestamp).toLocaleString(),
+                    r.answerDetails ? r.answerDetails.map((a, i) => `Q${i + 1}: ${a.userAnswer} (${a.isCorrect ? 'Correct' : 'Wrong'})`).join(' | ') : ''
+                ]);
+                const csv = [headers, ...rows].map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
+                const blob = new Blob([csv], { type: 'text/csv' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = 'exam_results.csv'; a.click();
+                URL.revokeObjectURL(url);
+            };
+
+            const handleClearResults = () => { if (confirm('Clear all results?')) setResults([]); };
+
+            const isScheduleActive = () => {
+                if (!examSchedule.enabled) return true;
+                const now = new Date();
+                return now >= new Date(examSchedule.startTime) && now <= new Date(examSchedule.endTime);
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-100">
+                    <div className="bg-white shadow border-b border-gray-200">
+                        <div className="max-w-6xl mx-auto px-4 py-4">
+                            <div className="flex flex-col lg:flex-row justify-between items-center gap-4">
+                                <div className="flex items-center gap-3">
+                                    <img src="logo_gray.jpg" alt="Kambala Solutions" className="h-10" />
+                                    <h1 className="text-xl font-bold text-gray-800">Admin Panel</h1>
+                                </div>
+                                <div className="flex items-center gap-3 flex-wrap justify-center">
+                                    <div className="text-sm bg-blue-50 px-3 py-2 rounded-lg flex items-center gap-2">
+                                        <span className="text-gray-500">Code:</span>
+                                        <span className="font-mono font-bold text-blue-600">{examCode}</span>
+                                        <button onClick={copyExamCode} className="ml-1 text-blue-500 hover:text-blue-700 px-2 py-1 bg-blue-100 rounded text-xs">{copied ? '✓ Copied!' : 'Copy'}</button>
+                                        <button onClick={handleRegenerateCode} className="text-blue-500 hover:text-blue-700 text-xs">[New]</button>
+                                    </div>
+                                    <div className="text-sm bg-green-50 px-3 py-2 rounded-lg flex items-center gap-2">
+                                        <span className="text-gray-500">Duration:</span>
+                                        <input type="number" value={durationMinutes} onChange={(e) => handleDurationChange(e.target.value)} className="w-14 px-2 py-1 border border-gray-300 rounded text-center font-bold text-sm" min="1" max="180" />
+                                        <span className="text-gray-500">mins</span>
+                                    </div>
+                                    <button onClick={onLogout} className="text-sm bg-red-100 text-red-600 hover:bg-red-200 px-3 py-2 rounded-lg">Logout</button>
+                                </div>
+                            </div>
+
+                            <div className="mt-4 p-3 bg-yellow-50 rounded-lg border border-yellow-200">
+                                <div className="flex flex-wrap items-center gap-4">
+                                    <label className="flex items-center gap-2 text-sm">
+                                        <input type="checkbox" checked={examSchedule.enabled} onChange={(e) => setExamSchedule(prev => ({ ...prev, enabled: e.target.checked }))} className="w-4 h-4" />
+                                        <span className="font-medium">Schedule Exam</span>
+                                    </label>
+                                    {examSchedule.enabled && (
+                                        <>
+                                            <div className="flex items-center gap-2 text-sm">
+                                                <span className="text-gray-600">Start:</span>
+                                                <input type="datetime-local" value={examSchedule.startTime} onChange={(e) => setExamSchedule(prev => ({ ...prev, startTime: e.target.value }))} className="px-2 py-1 border border-gray-300 rounded text-sm" />
+                                            </div>
+                                            <div className="flex items-center gap-2 text-sm">
+                                                <span className="text-gray-600">End:</span>
+                                                <input type="datetime-local" value={examSchedule.endTime} onChange={(e) => setExamSchedule(prev => ({ ...prev, endTime: e.target.value }))} className="px-2 py-1 border border-gray-300 rounded text-sm" />
+                                            </div>
+                                            <span className={`text-xs px-2 py-1 rounded ${isScheduleActive() ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                                {isScheduleActive() ? 'ACTIVE' : 'INACTIVE'}
+                                            </span>
+                                            <button onClick={() => setExamSchedule({ enabled: false, startTime: '', endTime: '' })} className="text-xs px-2 py-1 bg-red-100 text-red-600 hover:bg-red-200 rounded" title="Clear schedule">
+                                                Clear
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                        <div className="max-w-6xl mx-auto px-4">
+                            <div className="flex gap-4 border-b border-gray-200">
+                                <button onClick={() => setActiveTab('questions')} className={`py-3 px-4 border-b-2 font-medium text-sm ${activeTab === 'questions' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500'}`}>Questions ({questions.length})</button>
+                                <button onClick={() => setActiveTab('results')} className={`py-3 px-4 border-b-2 font-medium text-sm ${activeTab === 'results' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500'}`}>Results ({results.length})</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="max-w-6xl mx-auto p-4">
+                        {activeTab === 'questions' && (
+                            <div>
+                                <div className="flex gap-3 mb-4 flex-wrap">
+                                    <button onClick={() => setShowAddModal(true)} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700">+ Add Question</button>
+                                    <button onClick={handleLoadSampleQuestions} className="bg-gray-600 text-white py-2 px-4 rounded-md hover:bg-gray-700">Load 20 Sample Questions</button>
+                                </div>
+                                <div className="space-y-3">
+                                    {questions.map((q, index) => (
+                                        <div key={q.id} className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                                            <div className="flex justify-between items-start gap-4">
+                                                <div className="flex-1">
+                                                    <div className="flex items-center gap-2 mb-2">
+                                                        <span className="text-sm font-bold text-gray-700 bg-gray-100 px-2 py-1 rounded">Q{index + 1}</span>
+                                                        <span className={`text-xs px-2 py-1 rounded ${q.type === 'mcq' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'}`}>{q.type === 'mcq' ? 'MCQ' : 'Short'}</span>
+                                                    </div>
+                                                    <p className="text-gray-800 mb-3 font-medium">{q.question}</p>
+                                                    {q.type === 'mcq' && (
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                                                            {q.options.map((opt, i) => (
+                                                                <div key={i} className={`p-2 rounded ${i === q.correctAnswer ? 'bg-green-100 text-green-800 border border-green-300' : 'bg-gray-50 text-gray-600'}`}>
+                                                                    {String.fromCharCode(65 + i)}. {opt} {i === q.correctAnswer && '✓'}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                    {q.type === 'short' && <div className="text-sm text-green-800 bg-green-100 p-2 rounded border border-green-300 inline-block">Answer: <strong>{q.correctAnswer}</strong></div>}
+                                                </div>
+                                                <button onClick={() => handleDeleteQuestion(q.id)} className="text-red-500 hover:text-red-700">Delete</button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {questions.length === 0 && <div className="text-center py-12 text-gray-500 bg-white rounded-lg border">No questions yet.</div>}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'results' && (
+                            <div>
+                                <div className="flex gap-3 mb-4 flex-wrap">
+                                    <button onClick={handleExportCSV} disabled={results.length === 0} className="bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 disabled:opacity-50">Export CSV</button>
+                                    <button onClick={handleClearResults} disabled={results.length === 0} className="bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700 disabled:opacity-50">Clear All</button>
+                                </div>
+                                {results.length > 0 ? (
+                                    <div className="space-y-3">{results.map((r, idx) => <ResultCard key={r.id || idx} result={r} questions={questions} />)}</div>
+                                ) : (
+                                    <div className="text-center py-12 text-gray-500 bg-white rounded-lg border">No results yet.</div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {showAddModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+                            <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+                                <h3 className="text-lg font-bold text-gray-800 mb-4">Add New Question</h3>
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+                                        <select value={newQuestion.type} onChange={(e) => setNewQuestion(prev => ({ ...prev, type: e.target.value, correctAnswer: e.target.value === 'mcq' ? 0 : '' }))} className="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                            <option value="mcq">Multiple Choice</option>
+                                            <option value="short">Short Answer</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Question</label>
+                                        <textarea value={newQuestion.question} onChange={(e) => setNewQuestion(prev => ({ ...prev, question: e.target.value }))} className="w-full px-3 py-2 border border-gray-300 rounded-md" rows="3" />
+                                    </div>
+                                    {newQuestion.type === 'mcq' && (
+                                        <div className="space-y-2">
+                                            <label className="block text-sm font-medium text-gray-700">Options</label>
+                                            {newQuestion.options.map((opt, i) => (
+                                                <div key={i} className="flex items-center gap-2">
+                                                    <input type="radio" name="correct" checked={newQuestion.correctAnswer === i} onChange={() => setNewQuestion(prev => ({ ...prev, correctAnswer: i }))} />
+                                                    <span className="w-6 font-medium">{String.fromCharCode(65 + i)}.</span>
+                                                    <input type="text" value={opt} onChange={(e) => { const o = [...newQuestion.options]; o[i] = e.target.value; setNewQuestion(prev => ({ ...prev, options: o })); }} className="flex-1 px-3 py-2 border border-gray-300 rounded-md" />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {newQuestion.type === 'short' && (
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Correct Answer</label>
+                                            <input type="text" value={newQuestion.correctAnswer} onChange={(e) => setNewQuestion(prev => ({ ...prev, correctAnswer: e.target.value }))} className="w-full px-3 py-2 border border-gray-300 rounded-md" />
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="flex gap-3 mt-6">
+                                    <button onClick={() => { setShowAddModal(false); setNewQuestion({ type: 'mcq', question: '', options: ['', '', '', ''], correctAnswer: 0 }); }} className="flex-1 bg-gray-200 text-gray-800 py-2 px-4 rounded-md hover:bg-gray-300">Cancel</button>
+                                    <button onClick={handleAddQuestion} className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700">Add</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function ResultCard({ result }) {
+            const [expanded, setExpanded] = useState(false);
+
+            return (
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div className="flex-1">
+                            <div className="flex items-center gap-3 mb-2 flex-wrap">
+                                <span className="font-bold text-gray-800 text-lg">{result.name}</span>
+                                <span className={`px-3 py-1 rounded-full text-xs font-bold ${result.passed ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{result.passed ? 'PASS' : 'FAIL'}</span>
+                            </div>
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+                                <span><strong>{result.score}/{result.total}</strong> ({result.percentage}%)</span>
+                                <span>Time: <strong>{Math.floor(result.totalTime / 60)}m {result.totalTime % 60}s</strong></span>
+                                <span className={result.violationCount > 0 ? 'text-red-600' : 'text-green-600'}>Violations: <strong>{result.violationCount || 0}</strong></span>
+                            </div>
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400 mt-1">
+                                {result.email && <span>{result.email}</span>}
+                                {result.mobile && <span>{result.mobile}</span>}
+                                <span>{new Date(result.timestamp).toLocaleString()}</span>
+                            </div>
+                        </div>
+                        <button onClick={() => setExpanded(!expanded)} className="text-blue-600 hover:text-blue-800 text-sm font-medium whitespace-nowrap">
+                            {expanded ? 'Hide Details' : 'View Details'}
+                        </button>
+                    </div>
+
+                    {expanded && (
+                        <div className="mt-4 space-y-4">
+                            {result.violationCount > 0 && (
+                                <div className="bg-red-50 rounded-lg p-4 border border-red-100">
+                                    <div className="font-bold text-red-800 mb-2">Violations:</div>
+                                    <div className="space-y-1">
+                                        {result.violations.map((v, i) => (
+                                            <div key={i} className="flex items-center gap-2 text-red-700 text-sm">
+                                                <span className="font-mono text-xs bg-red-200 px-2 py-0.5 rounded">Q{v.question}</span>
+                                                <span>{v.type}</span>
+                                                <span className="text-xs text-red-500">{new Date(v.timestamp).toLocaleTimeString()}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {result.answerDetails && (
+                                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                                    <div className="font-bold text-gray-800 mb-3">Answer Details:</div>
+                                    <div className="space-y-3 max-h-96 overflow-y-auto">
+                                        {result.answerDetails.map((a, i) => (
+                                            <div key={i} className={`p-3 rounded-lg border ${a.isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+                                                <div className="flex items-start gap-2">
+                                                    <span className={`text-xs px-2 py-0.5 rounded font-bold ${a.isCorrect ? 'bg-green-200 text-green-800' : 'bg-red-200 text-red-800'}`}>Q{i + 1}</span>
+                                                    <div className="flex-1">
+                                                        <p className="text-sm text-gray-700 font-medium mb-2">{a.question}</p>
+                                                        <div className="text-sm">
+                                                            <span className="text-gray-500">Answer: </span>
+                                                            <span className={a.isCorrect ? 'text-green-700 font-medium' : 'text-red-700 font-medium'}>{a.userAnswer}</span>
+                                                            {!a.isCorrect && (
+                                                                <span className="text-gray-500 ml-2">(Correct: <span className="text-green-700">{a.correctAnswer}</span>)</span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <span className="text-lg">{a.isCorrect ? '✓' : '✗'}</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
